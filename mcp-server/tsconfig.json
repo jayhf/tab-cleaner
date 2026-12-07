@@ -1,0 +1,21 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ES2022",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "noUnusedLocals": true,
+    "skipLibCheck": true,
+    "rootDir": "..",
+    "outDir": "dist",
+    "types": [
+      "node"
+    ]
+  },
+  "files": [
+    "server.ts",
+    "native-host.ts",
+    "socket-path.ts",
+    "../utils/mcp-protocol.ts"
+  ]
+}

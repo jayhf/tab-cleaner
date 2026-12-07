@@ -64,9 +64,27 @@ To manage incognito/private tabs, enable the extension in private mode:
 
 Lets Claude list, search, and close your tabs.
 
-```bash
-cd mcp-server && npm install
-claude mcp add tab-manager -- node /absolute/path/to/mcp-server/server.js
+```
+Claude session --stdio--> tab-manager-mcp --unix socket--> tab-manager-native-host --native messaging--> extension
 ```
 
-The extension auto-connects to the MCP server when it's running. No errors when it's not.
+The browser starts the native host when the extension loads and stops it when the browser quits. The host listens on `$XDG_RUNTIME_DIR/tab-manager-mcp.sock` (mode 0600), and each Claude session's MCP server connects to it per tool call, so any number of sessions can use it at once. Web pages can't reach a unix socket, and the host only takes requests from the browser that started it.
+
+1. Build: `cd mcp-server && npm install && npm run build`
+2. Register the native host with the browser. For Firefox, write `~/.mozilla/native-messaging-hosts/tab_manager.json`:
+
+   ```json
+   {
+     "name": "tab_manager",
+     "description": "Tab Manager MCP native host",
+     "path": "/absolute/path/to/mcp-server/dist/mcp-server/native-host.js",
+     "type": "stdio",
+     "allowed_extensions": ["tab-manager-mcp@jayf.engineer"]
+   }
+   ```
+
+   For Chrome, put the same file in `~/.config/google-chrome/NativeMessagingHosts/` with `"allowed_origins": ["chrome-extension://<extension id>/"]` in place of `allowed_extensions`. `path` must be executable and have no arguments.
+3. Register the MCP server: `claude mcp add -s user tab-manager -- node /absolute/path/to/mcp-server/dist/mcp-server/server.js`
+4. Restart the browser, or reload the extension, so it starts the host.
+
+The messages between the three pieces are typed in `utils/mcp-protocol.ts`, which all of them import.

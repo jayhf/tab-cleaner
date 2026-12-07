@@ -18,6 +18,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npx wxt prepare && npx tsc --noEmit
+      - run: npm ci && npm run typecheck
+        working-directory: mcp-server
 
       # Use run number as version so each build gets a unique, incrementing version
       - name: Set version

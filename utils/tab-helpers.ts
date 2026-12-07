@@ -15,17 +15,7 @@ export function formatTime(timestamp: number): string {
   return new Date(timestamp).toLocaleDateString();
 }
 
-export interface FormattedTab {
-  id: number;
-  title: string;
-  url: string;
-  favIconUrl: string;
-  lastAccessed: number;
-  windowId: number;
-  active: boolean;
-  pinned: boolean;
-  incognito: boolean;
-}
+import type { FormattedTab } from './mcp-protocol';
 
 export interface TabExportData {
   version: number;
