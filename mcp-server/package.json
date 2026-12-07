@@ -1,10 +1,22 @@
 {
   "name": "tab-manager-mcp",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.0.0",
     "ws": "^8.16.0",
     "zod": "^3.22.0"
+  },
+  "bin": {
+    "tab-manager-mcp": "dist/mcp-server/server.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/ws": "^8.18.2",
+    "typescript": "^7.0.2"
   }
 }

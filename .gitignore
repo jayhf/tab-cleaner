@@ -2,3 +2,4 @@ node_modules/
 .output/
 .wxt/
 result
+mcp-server/dist

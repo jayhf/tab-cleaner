@@ -1,42 +1,51 @@
-import { formatTab, type FormattedTab } from '@/utils/tab-helpers';
+import { formatTab } from '@/utils/tab-helpers';
+import { MCP_PORT, type McpRequest, type McpResponse } from '@/utils/mcp-protocol';
 
-interface McpMessage {
-  id: string;
-  type: 'list_tabs' | 'close_tabs' | 'search_tabs';
-  includeIncognito?: boolean;
-  tabIds?: number[];
-  query?: string;
-}
+const PROBE_INTERVAL_MS = 2000;
 
 export default defineBackground(() => {
   let ws: WebSocket | null = null;
-  let mcpAvailable = false;
+  let probing = false;
 
+  // An MCP server only listens while a Claude session is using the tab tools,
+  // and different sessions take turns on the port, so look for one often.
   async function checkAndConnect() {
-    if (ws && ws.readyState === WebSocket.OPEN) return;
+    if (ws || probing) return;
+    probing = true;
     try {
-      await fetch('http://localhost:18247', { mode: 'no-cors' });
-      mcpAvailable = true;
+      await fetch(`http://localhost:${MCP_PORT}`, { mode: 'no-cors' });
     } catch {
-      mcpAvailable = false;
       return;
+    } finally {
+      probing = false;
     }
+    if (ws) return;
     try {
-      ws = new WebSocket('ws://localhost:18247');
+      ws = new WebSocket(`ws://localhost:${MCP_PORT}`);
       ws.onmessage = async (event) => {
-        const msg: McpMessage = JSON.parse(event.data);
-        let response: Record<string, unknown> | undefined;
+        const msg = JSON.parse(event.data) as McpRequest;
+        let response: McpResponse | undefined;
         try {
           if (msg.type === 'list_tabs') {
             const tabs = await browser.tabs.query({});
             const visible = msg.includeIncognito ? tabs : tabs.filter((t) => !t.incognito);
             response = { id: msg.id, tabs: visible.map(formatTab) };
           } else if (msg.type === 'close_tabs') {
-            await browser.tabs.remove(msg.tabIds!);
-            response = { id: msg.id, success: true, closed: msg.tabIds };
+            // One at a time, so a tab that's already gone doesn't stop the rest.
+            const closed: number[] = [];
+            const failed: { id: number; error: string }[] = [];
+            for (const id of msg.tabIds) {
+              try {
+                await browser.tabs.remove(id);
+                closed.push(id);
+              } catch (err: unknown) {
+                failed.push({ id, error: (err as Error).message });
+              }
+            }
+            response = { id: msg.id, success: true, closed, failed };
           } else if (msg.type === 'search_tabs') {
             const tabs = await browser.tabs.query({});
-            const q = msg.query!.toLowerCase();
+            const q = msg.query.toLowerCase();
             const visible = msg.includeIncognito ? tabs : tabs.filter((t) => !t.incognito);
             const matches = visible.filter(
               (t) =>
@@ -63,6 +72,8 @@ export default defineBackground(() => {
     }
   }
 
+  setInterval(checkAndConnect, PROBE_INTERVAL_MS);
+  // Wakes a suspended Chrome service worker, where setInterval stops.
   browser.alarms.create('keepalive', { periodInMinutes: 0.5 });
   browser.alarms.onAlarm.addListener(() => checkAndConnect());
 
