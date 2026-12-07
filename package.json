@@ -20,6 +20,7 @@
   },
   "homepage": "https://github.com/jayhf/tab-cleaner#readme",
   "devDependencies": {
+    "@types/node": "^22.20.7",
     "typescript": "^5.9.3",
     "wxt": "^0.20.20"
   }
