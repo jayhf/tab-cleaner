@@ -31,8 +31,9 @@ jobs:
       - run: npx wxt build -b firefox
       - run: npx wxt build -b chrome
 
+      # AMO approval of unlisted versions can take well over the default 15 min.
       - name: Sign Firefox XPI
-        run: npx web-ext sign --channel=unlisted --source-dir=.output/firefox-mv2 --artifacts-dir=.output/signed
+        run: npx web-ext sign --channel=unlisted --approval-timeout=7200000 --source-dir=.output/firefox-mv2 --artifacts-dir=.output/signed
         env:
           WEB_EXT_API_KEY: ${{ secrets.AMO_API_KEY }}
           WEB_EXT_API_SECRET: ${{ secrets.AMO_API_SECRET }}
