@@ -68,23 +68,13 @@ Lets Claude list, search, and close your tabs.
 Claude session --stdio--> tab-manager-mcp --unix socket--> tab-manager-native-host --native messaging--> extension
 ```
 
-The browser starts the native host when the extension loads and stops it when the browser quits. The host listens on `$XDG_RUNTIME_DIR/tab-manager-mcp.sock` (mode 0600), and each Claude session's MCP server connects to it per tool call, so any number of sessions can use it at once. Web pages can't reach a unix socket, and the host only takes requests from the browser that started it.
+The browser starts the native host when the extension loads and stops it when the browser quits. The host listens on a unix socket only you can open (`$XDG_RUNTIME_DIR/tab-manager-mcp.sock` on Linux, `~/Library/Caches/tab-manager-mcp.sock` on macOS), and each Claude session's MCP server connects to it per tool call, so any number of sessions can use it at once. Web pages can't reach a unix socket, and the host only takes requests from the browser that started it.
+
+Works on Linux and macOS. Windows isn't supported yet.
 
 1. Build: `cd mcp-server && npm install && npm run build`
-2. Register the native host with the browser. For Firefox, write `~/.mozilla/native-messaging-hosts/tab_manager.json`:
-
-   ```json
-   {
-     "name": "tab_manager",
-     "description": "Tab Manager MCP native host",
-     "path": "/absolute/path/to/mcp-server/dist/mcp-server/native-host.js",
-     "type": "stdio",
-     "allowed_extensions": ["tab-manager-mcp@jayf.engineer"]
-   }
-   ```
-
-   For Chrome, put the same file in `~/.config/google-chrome/NativeMessagingHosts/` with `"allowed_origins": ["chrome-extension://<extension id>/"]` in place of `allowed_extensions`. `path` must be executable and have no arguments.
-3. Register the MCP server: `claude mcp add -s user tab-manager -- node /absolute/path/to/mcp-server/dist/mcp-server/server.js`
+2. Register the native host with your browsers: `npm run install-host`. It writes the Firefox manifest (`~/.mozilla/native-messaging-hosts/` on Linux, `~/Library/Application Support/Mozilla/NativeMessagingHosts/` on macOS), pointing at a wrapper that runs Node by its absolute path, since a browser started from the Dock or a launcher may not have Node on its `PATH`. For Chrome and Chromium too, add the extension's ID: `npm run install-host -- --chrome-extension-id <id>`. Run it again if you move the folder or change Node versions.
+3. Register the MCP server with the command `install-host` prints (`claude mcp add -s user tab-manager -- <node> <path>/server.js`).
 4. Restart the browser, or reload the extension, so it starts the host.
 
 The messages between the three pieces are typed in `utils/mcp-protocol.ts`, which all of them import.

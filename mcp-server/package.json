@@ -12,7 +12,8 @@
   },
   "scripts": {
     "build": "tsc && chmod +x dist/mcp-server/server.js dist/mcp-server/native-host.js",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "install-host": "node dist/mcp-server/install-host.js"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
