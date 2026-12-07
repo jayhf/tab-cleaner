@@ -8,8 +8,9 @@
 // JSON), so nothing else may be written to stdout; logs go to stderr, which the
 // browser shows in its console.
 
-import { chmodSync, statSync, unlinkSync } from 'node:fs';
+import { chmodSync, mkdirSync, statSync, unlinkSync } from 'node:fs';
 import { createServer, type Socket } from 'node:net';
+import { dirname } from 'node:path';
 import type { McpRequest, McpResponse } from '../utils/mcp-protocol.js';
 import { socketPath } from './socket-path.js';
 
@@ -78,6 +79,7 @@ const server = createServer((client) => {
 
 // A socket left by a host that didn't exit cleanly, or by an older browser
 // session, is replaced: the newest browser wins.
+mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
 try {
   unlinkSync(path);
 } catch {}
