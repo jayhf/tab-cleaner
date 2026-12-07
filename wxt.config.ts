@@ -7,7 +7,7 @@ export default defineConfig({
       browser === 'firefox'
         ? 'Firefox tab manager with MCP support for Claude'
         : 'Chrome tab manager with MCP support for Claude',
-    permissions: ['tabs', 'alarms', 'storage'],
+    permissions: ['tabs', 'alarms', 'storage', 'nativeMessaging'],
     incognito: 'spanning' as const,
     action: {
       default_title: 'Open Tab Manager',
