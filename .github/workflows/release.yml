@@ -19,6 +19,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx wxt prepare && npx tsc --noEmit
+      - run: npx tsc --noEmit -p scripts
       - run: npm ci && npm run typecheck
         working-directory: mcp-server
 
@@ -31,15 +32,13 @@ jobs:
       - run: npx wxt build -b firefox
       - run: npx wxt build -b chrome
 
-      # AMO approval of unlisted versions can take well over the default 15 min.
-      - name: Sign Firefox XPI
-        run: npx web-ext sign --channel=unlisted --approval-timeout=7200000 --source-dir=.output/firefox-mv2 --artifacts-dir=.output/signed
+      # Upload only: AMO approval of an unlisted version can take minutes or
+      # days. publish-signed.yml attaches the signed XPI once AMO approves it.
+      - name: Submit Firefox build to AMO
+        run: npx web-ext sign --channel=unlisted --approval-timeout=0 --source-dir=.output/firefox-mv2
         env:
           WEB_EXT_API_KEY: ${{ secrets.AMO_API_KEY }}
           WEB_EXT_API_SECRET: ${{ secrets.AMO_API_SECRET }}
-
-      - name: Rename signed XPI
-        run: mv .output/signed/*.xpi tab-cleaner-firefox.xpi
 
       - name: Package Chrome ZIP
         run: cd .output/chrome-mv3 && zip -r ../../tab-cleaner-chrome.zip .
@@ -51,6 +50,4 @@ jobs:
           name: Latest Build
           prerelease: true
           make_latest: true
-          files: |
-            tab-cleaner-firefox.xpi
-            tab-cleaner-chrome.zip
+          files: tab-cleaner-chrome.zip

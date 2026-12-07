@@ -1,0 +1,50 @@
+name: Publish signed Firefox build
+
+# The release workflow uploads each build to AMO without waiting, because
+# approval of an unlisted version can take minutes or days. This checks AMO
+# and attaches the newest signed XPI to the `latest` release once it exists.
+# Public repo, so the schedule costs no Actions minutes.
+
+on:
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-signed
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Published version
+        id: published
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release download latest -p firefox-version.txt -O - > published.txt 2>/dev/null; then
+            echo "version=$(tr -d '[:space:]' < published.txt)" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Fetch newest signed build from AMO
+        id: fetch
+        run: node scripts/fetch-signed.mts "$PUBLISHED"
+        env:
+          PUBLISHED: ${{ steps.published.outputs.version }}
+          AMO_API_KEY: ${{ secrets.AMO_API_KEY }}
+          AMO_API_SECRET: ${{ secrets.AMO_API_SECRET }}
+
+      - name: Attach to release
+        if: steps.fetch.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload latest tab-cleaner-firefox.xpi firefox-version.txt --clobber

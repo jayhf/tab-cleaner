@@ -1,4 +1,4 @@
 {
   "extends": "./.wxt/tsconfig.json",
-  "exclude": [".output", "mcp-server", ".claude"]
+  "exclude": [".output", "mcp-server", "scripts", ".claude"]
 }
