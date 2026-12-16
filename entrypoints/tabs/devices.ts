@@ -135,8 +135,8 @@ export function initDevicePanel(onOpened: () => void): void {
     const openHere = await pagesOpenHere();
 
     // Tabs already open here, and repeats within the device's own list, start
-    // unticked with a badge, and "All" leaves them out, so importing doesn't make
-    // duplicates unless one is ticked by hand.
+    // unticked with a badge, and "New" leaves them out, so importing doesn't make
+    // duplicates unless they're ticked by hand or with "All".
     const checkboxes: { tab: DeviceTab; box: HTMLInputElement }[] = [];
     const flagged = new Set<HTMLInputElement>();
     const flag = (box: HTMLInputElement, badge: string) => {
@@ -166,10 +166,17 @@ export function initDevicePanel(onOpened: () => void): void {
       summary.title = 'This list may be out of date: open Firefox on the device to sync it.';
     }
 
+    const selectNew = el('button', 'device-small-btn', 'New');
+    selectNew.title = 'Tick the tabs not already open here (the default)';
     const selectAll = el('button', 'device-small-btn', 'All');
+    selectAll.title = 'Tick every tab, including ones already open here and duplicates';
     const selectNone = el('button', 'device-small-btn', 'None');
-    selectAll.addEventListener('click', () => {
+    selectNew.addEventListener('click', () => {
       for (const c of checkboxes) c.box.checked = !flagged.has(c.box);
+      updateOpenBtn();
+    });
+    selectAll.addEventListener('click', () => {
+      for (const c of checkboxes) c.box.checked = true;
       updateOpenBtn();
     });
     selectNone.addEventListener('click', () => {
@@ -177,7 +184,7 @@ export function initDevicePanel(onOpened: () => void): void {
       updateOpenBtn();
     });
     const controls = el('div', 'group-buttons');
-    controls.append(selectAll, selectNone, openBtn);
+    controls.append(selectNew, selectAll, selectNone, openBtn);
     const toolbar = el('div', 'device-toolbar');
     toolbar.append(summary, controls);
 
