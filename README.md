@@ -12,7 +12,7 @@ Browser extension for managing tabs with optional MCP support for Claude. Suppor
 - Incognito/private browsing tab support with visibility toggle
 - Search/filter across all tabs
 - Click any tab to switch to it
-- From Device (Firefox, needs the native host below): open the tabs from your phone or another computer, as Firefox Sync last saw them. It shows when each device last synced, ticks every tab not already open here, and opens them in a new window, unloaded until clicked. Close them on the device yourself afterwards; nothing here can do that.
+- From Device (Firefox, needs the native host below): open the tabs from your phone or another computer, as Firefox Sync last saw them. It shows when each device last synced and opens the ticked tabs in a new window, unloaded until clicked. It never makes a duplicate: a tab already open here (counting the mobile site, `m.example.com`, and `#anchors` as the same page) or listed twice on the device can't be ticked, and it checks again just before opening. Close them on the device yourself afterwards; nothing here can do that.
 
 ## Prerequisites
 

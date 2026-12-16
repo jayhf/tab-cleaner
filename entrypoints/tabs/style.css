@@ -509,8 +509,10 @@ h1 {
   flex-shrink: 0;
 }
 
+.device-tab.device-tab-open { cursor: default; opacity: 0.6; }
+
 .device-tab.device-tab-open .tab-title::after {
-  content: 'open here';
+  content: attr(data-badge);
   margin-left: 8px;
   padding: 1px 6px;
   border-radius: 4px;
