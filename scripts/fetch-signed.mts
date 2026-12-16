@@ -2,7 +2,12 @@
 // the one on the GitHub release. Run by .github/workflows/publish-signed.yml;
 // the release workflow only uploads, since AMO approval can take hours.
 //
-//   AMO_API_KEY=… AMO_API_SECRET=… node scripts/fetch-signed.mts <published version or "">
+//   AMO_API_KEY=… AMO_API_SECRET=… [WAIT_MINUTES=30] node scripts/fetch-signed.mts <published version or "">
+//
+// WAIT_MINUTES: while AMO's newest version is still awaiting review, check again
+// every minute for up to this long. The release workflow starts this with 30
+// right after uploading, since approval usually takes minutes; the schedule
+// (which GitHub runs only once or twice a day) catches slower approvals.
 //
 // Writes tab-cleaner-firefox.xpi and firefox-version.txt, and sets the
 // `version` step output, when there's something new; otherwise writes nothing.
@@ -52,11 +57,21 @@ async function get(url: string): Promise<Response> {
   return res;
 }
 
-async function main(): Promise<void> {
-  const published = process.argv[2] ?? '';
-  const list = (await (
+async function versions(): Promise<AmoVersionList> {
+  return (await (
     await get(`${API}addon/${encodeURIComponent(ADDON_ID)}/versions/?filter=all_with_unlisted`)
   ).json()) as AmoVersionList;
+}
+
+async function main(): Promise<void> {
+  const published = process.argv[2] ?? '';
+  const deadline = Date.now() + Number(process.env.WAIT_MINUTES || 0) * 60_000;
+  let list = await versions();
+  while (list.results[0]?.file?.status !== 'public' && Date.now() < deadline) {
+    console.log(`waiting for AMO to sign ${list.results[0]?.version ?? 'the newest version'}`);
+    await new Promise((resolve) => setTimeout(resolve, 60_000));
+    list = await versions();
+  }
 
   // Newest first. Versions still awaiting review have file.status "unreviewed".
   const signed = list.results.find((v) => v.file?.status === 'public');
