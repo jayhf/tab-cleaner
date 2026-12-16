@@ -509,7 +509,7 @@ h1 {
   flex-shrink: 0;
 }
 
-.device-tab.device-tab-open { cursor: default; opacity: 0.6; }
+.device-tab.device-tab-open { opacity: 0.6; }
 
 .device-tab.device-tab-open .tab-title::after {
   content: attr(data-badge);

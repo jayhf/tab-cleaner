@@ -134,12 +134,14 @@ export function initDevicePanel(onOpened: () => void): void {
     back.style.display = '';
     const openHere = await pagesOpenHere();
 
-    // Tabs already open here, and repeats within the device's own list, can't be
-    // ticked: importing never makes a duplicate.
+    // Tabs already open here, and repeats within the device's own list, start
+    // unticked with a badge, and "All" leaves them out, so importing doesn't make
+    // duplicates unless one is ticked by hand.
     const checkboxes: { tab: DeviceTab; box: HTMLInputElement }[] = [];
-    const skip = (box: HTMLInputElement, badge: string) => {
+    const flagged = new Set<HTMLInputElement>();
+    const flag = (box: HTMLInputElement, badge: string) => {
       box.checked = false;
-      box.disabled = true;
+      flagged.add(box);
       const row = box.closest('label');
       row?.classList.add('device-tab-open');
       // Read by the badge's CSS (content: attr(data-badge)) on the title itself.
@@ -167,7 +169,7 @@ export function initDevicePanel(onOpened: () => void): void {
     const selectAll = el('button', 'device-small-btn', 'All');
     const selectNone = el('button', 'device-small-btn', 'None');
     selectAll.addEventListener('click', () => {
-      for (const c of checkboxes) c.box.checked = !c.box.disabled;
+      for (const c of checkboxes) c.box.checked = !flagged.has(c.box);
       updateOpenBtn();
     });
     selectNone.addEventListener('click', () => {
@@ -206,8 +208,8 @@ export function initDevicePanel(onOpened: () => void): void {
         info.append(el('div', 'tab-title', tab.title || 'Untitled'), el('div', 'tab-url', tab.url));
         row.append(box, info);
         const key = pageKey(tab.url);
-        if (openHere.has(key)) skip(box, 'open here');
-        else if (listed.has(key)) skip(box, 'duplicate');
+        if (openHere.has(key)) flag(box, 'open here');
+        else if (listed.has(key)) flag(box, 'duplicate');
         listed.add(key);
         if (tab.lastUsed) row.append(el('div', 'tab-time', formatTime(tab.lastUsed)));
         list.append(row);
@@ -215,12 +217,15 @@ export function initDevicePanel(onOpened: () => void): void {
     }
 
     openBtn.addEventListener('click', async () => {
-      // Checked again: a tab may have been opened here since the list was drawn.
+      // A tab may have been opened here since the list was drawn: those are left
+      // out, unless they were already flagged and ticked by hand anyway.
       const nowOpen = await pagesOpenHere();
       const chosen = checkboxes.filter((c) => c.box.checked);
-      const already = chosen.filter((c) => nowOpen.has(pageKey(c.tab.url)));
-      for (const c of already) skip(c.box, 'open here');
-      const toOpen = chosen.filter((c) => !c.box.disabled);
+      const already = chosen.filter(
+        (c) => !flagged.has(c.box) && nowOpen.has(pageKey(c.tab.url)),
+      );
+      for (const c of already) flag(c.box, 'open here');
+      const toOpen = chosen.filter((c) => !already.includes(c));
       openBtn.disabled = true;
       openBtn.textContent = `Opening ${toOpen.length}\u2026`;
       const { opened, failed } =
@@ -236,7 +241,7 @@ export function initDevicePanel(onOpened: () => void): void {
           ? ` Couldn't open ${failed.length}:\n${failed.join('\n')}`
           : ` Safe to close them on ${device.name}.`);
       for (const c of toOpen) {
-        if (!failed.includes(c.tab.url)) skip(c.box, 'open here');
+        if (!failed.includes(c.tab.url)) flag(c.box, 'open here');
       }
       updateOpenBtn();
       onOpened();
