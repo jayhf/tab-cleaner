@@ -35,6 +35,23 @@ function hostname(url: string): string {
   }
 }
 
+// What counts as the same page: phone tabs are often the mobile site
+// (m.youtube.com) of a page open here as www.youtube.com, or differ only by an
+// #anchor.
+export function pageKey(url: string): string {
+  try {
+    const u = new URL(url);
+    const host = u.hostname.replace(/^(www|m|mobile)\./, '');
+    return `${u.protocol}//${host}${u.port ? ':' + u.port : ''}${u.pathname}${u.search}`;
+  } catch {
+    return url;
+  }
+}
+
+async function pagesOpenHere(): Promise<Set<string>> {
+  return new Set((await browser.tabs.query({})).map((t) => pageKey(t.url ?? '')));
+}
+
 function syncedText(device: SyncedDevice): string {
   return `synced ${formatTime(device.lastSynced)}`;
 }
@@ -115,9 +132,19 @@ export function initDevicePanel(onOpened: () => void): void {
   async function showDevice(device: SyncedDevice): Promise<void> {
     title.textContent = device.name;
     back.style.display = '';
-    const openHere = new Set((await browser.tabs.query({})).map((t) => t.url));
+    const openHere = await pagesOpenHere();
 
+    // Tabs already open here, and repeats within the device's own list, can't be
+    // ticked: importing never makes a duplicate.
     const checkboxes: { tab: DeviceTab; box: HTMLInputElement }[] = [];
+    const skip = (box: HTMLInputElement, badge: string) => {
+      box.checked = false;
+      box.disabled = true;
+      const row = box.closest('label');
+      row?.classList.add('device-tab-open');
+      // Read by the badge's CSS (content: attr(data-badge)) on the title itself.
+      row?.querySelector('.tab-title')?.setAttribute('data-badge', badge);
+    };
     const openBtn = el('button', 'cleanup-btn');
     const updateOpenBtn = () => {
       const n = checkboxes.filter((c) => c.box.checked).length;
@@ -125,7 +152,7 @@ export function initDevicePanel(onOpened: () => void): void {
       openBtn.disabled = n === 0;
     };
 
-    const alreadyOpen = device.tabs.filter((t) => openHere.has(t.url)).length;
+    const alreadyOpen = device.tabs.filter((t) => openHere.has(pageKey(t.url))).length;
     const summary = el(
       'span',
       'device-summary',
@@ -140,7 +167,7 @@ export function initDevicePanel(onOpened: () => void): void {
     const selectAll = el('button', 'device-small-btn', 'All');
     const selectNone = el('button', 'device-small-btn', 'None');
     selectAll.addEventListener('click', () => {
-      for (const c of checkboxes) c.box.checked = true;
+      for (const c of checkboxes) c.box.checked = !c.box.disabled;
       updateOpenBtn();
     });
     selectNone.addEventListener('click', () => {
@@ -163,6 +190,7 @@ export function initDevicePanel(onOpened: () => void): void {
       groups.get(host)!.push(tab);
     }
     const list = el('div', '');
+    const listed = new Set<string>();
     for (const host of [...groups.keys()].sort((a, b) => a.localeCompare(b))) {
       const tabs = groups.get(host)!.sort((a, b) => b.lastUsed - a.lastUsed);
       list.append(el('div', 'device-group-header', `${host} (${tabs.length})`));
@@ -170,37 +198,45 @@ export function initDevicePanel(onOpened: () => void): void {
         const row = el('label', 'tab device-tab');
         const box = document.createElement('input');
         box.type = 'checkbox';
-        // Tabs already open here start unticked, so they aren't opened twice.
-        box.checked = !openHere.has(tab.url);
-        if (!box.checked) row.classList.add('device-tab-open');
+        box.checked = true;
         box.addEventListener('change', updateOpenBtn);
         checkboxes.push({ tab, box });
 
         const info = el('div', 'tab-info');
         info.append(el('div', 'tab-title', tab.title || 'Untitled'), el('div', 'tab-url', tab.url));
         row.append(box, info);
+        const key = pageKey(tab.url);
+        if (openHere.has(key)) skip(box, 'open here');
+        else if (listed.has(key)) skip(box, 'duplicate');
+        listed.add(key);
         if (tab.lastUsed) row.append(el('div', 'tab-time', formatTime(tab.lastUsed)));
         list.append(row);
       }
     }
 
     openBtn.addEventListener('click', async () => {
-      const chosen = checkboxes.filter((c) => c.box.checked).map((c) => c.tab);
+      // Checked again: a tab may have been opened here since the list was drawn.
+      const nowOpen = await pagesOpenHere();
+      const chosen = checkboxes.filter((c) => c.box.checked);
+      const already = chosen.filter((c) => nowOpen.has(pageKey(c.tab.url)));
+      for (const c of already) skip(c.box, 'open here');
+      const toOpen = chosen.filter((c) => !c.box.disabled);
       openBtn.disabled = true;
-      openBtn.textContent = `Opening ${chosen.length}\u2026`;
-      const { opened, failed } = await openInNewWindow(chosen);
+      openBtn.textContent = `Opening ${toOpen.length}\u2026`;
+      const { opened, failed } =
+        toOpen.length > 0
+          ? await openInNewWindow(toOpen.map((c) => c.tab))
+          : { opened: 0, failed: [] as string[] };
       result.style.display = '';
       result.classList.toggle('device-result-partial', failed.length > 0);
       result.textContent =
-        `Opened ${opened} of ${chosen.length}.` +
+        `Opened ${opened} of ${toOpen.length}.` +
+        (already.length ? ` ${already.length} were already open here.` : '') +
         (failed.length
           ? ` Couldn't open ${failed.length}:\n${failed.join('\n')}`
           : ` Safe to close them on ${device.name}.`);
-      for (const c of checkboxes) {
-        if (c.box.checked && !failed.includes(c.tab.url)) {
-          c.box.checked = false;
-          c.box.closest('label')?.classList.add('device-tab-open');
-        }
+      for (const c of toOpen) {
+        if (!failed.includes(c.tab.url)) skip(c.box, 'open here');
       }
       updateOpenBtn();
       onOpened();
