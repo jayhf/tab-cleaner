@@ -1,14 +1,20 @@
 name: Publish signed Firefox build
 
-# The release workflow uploads each build to AMO without waiting, because
-# approval of an unlisted version can take minutes or days. This checks AMO
-# and attaches the newest signed XPI to the `latest` release once it exists.
-# Public repo, so the schedule costs no Actions minutes.
+# The release workflow uploads each build to AMO, then starts this with
+# wait_minutes 30: approval of an unlisted version usually takes minutes, but
+# can take days. This checks AMO and attaches the newest signed XPI to the
+# `latest` release once it exists. The schedule catches slower approvals;
+# GitHub runs it only once or twice a day, whatever the cron says (2026-12).
+# Public repo, so none of this costs Actions minutes.
 
 on:
   schedule:
     - cron: '17,47 * * * *'
   workflow_dispatch:
+    inputs:
+      wait_minutes:
+        description: Keep checking for this long while AMO's newest version awaits review
+        default: '0'
 
 permissions:
   contents: write
@@ -20,6 +26,7 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -40,6 +47,7 @@ jobs:
         run: node scripts/fetch-signed.mts "$PUBLISHED"
         env:
           PUBLISHED: ${{ steps.published.outputs.version }}
+          WAIT_MINUTES: ${{ inputs.wait_minutes || '0' }}
           AMO_API_KEY: ${{ secrets.AMO_API_KEY }}
           AMO_API_SECRET: ${{ secrets.AMO_API_SECRET }}
 

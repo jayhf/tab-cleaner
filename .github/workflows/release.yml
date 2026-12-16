@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  actions: write # to start publish-signed.yml
 
 jobs:
   build:
@@ -39,6 +40,12 @@ jobs:
         env:
           WEB_EXT_API_KEY: ${{ secrets.AMO_API_KEY }}
           WEB_EXT_API_SECRET: ${{ secrets.AMO_API_SECRET }}
+
+      # Approval usually takes minutes, so publish-signed.yml waits for it.
+      - name: Publish the signed build once AMO approves it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run publish-signed.yml -f wait_minutes=30
 
       - name: Package Chrome ZIP
         run: cd .output/chrome-mv3 && zip -r ../../tab-cleaner-chrome.zip .
