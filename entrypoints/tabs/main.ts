@@ -1,3 +1,5 @@
+import { initDevicePanel } from './devices';
+
 const container = document.getElementById('container')!;
 const searchInput = document.getElementById('search') as HTMLInputElement;
 const statsEl = document.getElementById('stats')!;
@@ -447,6 +449,7 @@ async function init() {
   showIncognitoCheckbox.checked = showIncognito;
   await loadCleanupRules();
   loadTabs();
+  initDevicePanel(loadTabs);
 }
 
 init();

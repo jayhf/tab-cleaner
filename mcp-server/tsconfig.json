@@ -16,6 +16,7 @@
     "server.ts",
     "native-host.ts",
     "socket-path.ts",
+    "synced-tabs.ts",
     "../utils/mcp-protocol.ts",
     "install-host.ts"
   ]

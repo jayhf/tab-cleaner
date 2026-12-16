@@ -12,6 +12,7 @@ Browser extension for managing tabs with optional MCP support for Claude. Suppor
 - Incognito/private browsing tab support with visibility toggle
 - Search/filter across all tabs
 - Click any tab to switch to it
+- From Device (Firefox, needs the native host below): open the tabs from your phone or another computer, as Firefox Sync last saw them. It shows when each device last synced, ticks every tab not already open here, and opens them in a new window, unloaded until clicked. Close them on the device yourself afterwards; nothing here can do that.
 
 ## Prerequisites
 
@@ -62,7 +63,9 @@ To manage incognito/private tabs, enable the extension in private mode:
 
 ## MCP Setup (optional)
 
-Lets Claude list, search, and close your tabs.
+Lets Claude list, search, and close your tabs, and see the tabs on your other devices (`list_device_tabs`). The native host also serves the extension's From Device list.
+
+Tabs from other devices come from Firefox Sync's local copy, `synced-tabs.db` in the Firefox profile, which the native host reads (`mcp-server/synced-tabs.ts`); no extension API exposes them. Sign in to Firefox Sync with "Open tabs" ticked. On Linux the host finds the profile of the Firefox that started it from that process's open files; otherwise it uses the default profile in `profiles.ini`. Set `TAB_MANAGER_FIREFOX_PROFILE` to override. The file's format is Firefox's internal one (Mozilla's application-services tabs component), so a Firefox update can change it; the host then reports an error instead of tabs.
 
 ```
 Claude session --stdio--> tab-manager-mcp --unix socket--> tab-manager-native-host --native messaging--> extension

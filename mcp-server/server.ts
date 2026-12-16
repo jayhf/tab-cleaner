@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// MCP server that lets Claude list, search and close browser tabs. Each Claude
+// MCP server that lets Claude list, search and close browser tabs, and see the
+// tabs open on the user's other devices (Firefox Sync). Each Claude
 // session runs its own copy; every tool call opens the native host's unix
 // socket (see native-host.ts), sends one JSON line and reads one back.
 
@@ -7,13 +8,22 @@ import { connect } from 'node:net';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
-import type { FormattedTab, McpRequestBody, McpResponse } from '../utils/mcp-protocol.js';
+import type {
+  FormattedTab,
+  McpRequestBody,
+  McpResponse,
+  SocketResponse,
+} from '../utils/mcp-protocol.js';
 import { socketPath } from './socket-path.js';
 
 const RESPONSE_WAIT_MS = 15_000;
 let requestId = 0;
 
-function request(body: McpRequestBody): Promise<McpResponse> {
+type RequestBody = McpRequestBody | { type: 'device_tabs' };
+
+function request(body: McpRequestBody): Promise<McpResponse>;
+function request(body: { type: 'device_tabs' }): Promise<SocketResponse>;
+function request(body: RequestBody): Promise<SocketResponse> {
   return new Promise((resolve, reject) => {
     const socket = connect(socketPath());
     let buf = '';
@@ -32,7 +42,7 @@ function request(body: McpRequestBody): Promise<McpResponse> {
       clearTimeout(timer);
       socket.end();
       try {
-        resolve(JSON.parse(buf.slice(0, nl)) as McpResponse);
+        resolve(JSON.parse(buf.slice(0, nl)) as SocketResponse);
       } catch (err) {
         reject(err as Error);
       }
@@ -97,6 +107,20 @@ server.tool(
     const failed = msg.failed.map((f) => `${f.id} (${f.error})`).join(', ');
     return text(
       `Closed ${msg.closed.length} tab(s)` + (failed ? `; couldn't close ${failed}` : ''),
+    );
+  },
+);
+
+server.tool(
+  'list_device_tabs',
+  "List the tabs open on Jay's other devices (his phone, other computers), as Firefox Sync last saw them: each device's name, type, when it last synced its tabs (lastSynced, ms since epoch; older means the list may be out of date) and its tabs (title, url, lastUsed ms since epoch). Open them with the browser; these tools can't close them on the device.",
+  {},
+  async () => {
+    const msg = await request({ type: 'device_tabs' });
+    if ('error' in msg) throw new Error(msg.error);
+    if (!('devices' in msg)) throw new Error('Unexpected reply from the native host');
+    return text(
+      JSON.stringify({ devices: msg.devices, lastDownloaded: msg.lastDownloaded }, null, 1),
     );
   },
 );
