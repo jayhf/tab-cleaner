@@ -3,6 +3,7 @@
 // when the extension calls runtime.connectNative and stops it (closes stdin)
 // when the browser quits. It relays requests from any number of MCP servers,
 // one per Claude session, that connect to a unix socket, to the extension.
+// device_tabs requests, from either side, it answers itself (synced-tabs.ts).
 //
 // stdin/stdout carry the browser's framing (uint32 length, little-endian, then
 // JSON), so nothing else may be written to stdout; logs go to stderr, which the
@@ -11,13 +12,20 @@
 import { chmodSync, mkdirSync, statSync, unlinkSync } from 'node:fs';
 import { createServer, type Socket } from 'node:net';
 import { dirname } from 'node:path';
-import type { McpRequest, McpResponse } from '../utils/mcp-protocol.js';
+import type {
+  ExtensionToHost,
+  HostToExtension,
+  McpResponse,
+  SocketRequest,
+  SocketResponse,
+} from '../utils/mcp-protocol.js';
 import { socketPath } from './socket-path.js';
+import { readDeviceTabs } from './synced-tabs.js';
 
 const path = socketPath();
 const log = (msg: string) => process.stderr.write(`tab-manager native host: ${msg}\n`);
 
-function sendToExtension(msg: McpRequest): void {
+function sendToExtension(msg: HostToExtension): void {
   const body = Buffer.from(JSON.stringify(msg));
   const header = Buffer.alloc(4);
   header.writeUInt32LE(body.length);
@@ -29,7 +37,17 @@ function sendToExtension(msg: McpRequest): void {
 const pending = new Map<string, { client: Socket; clientId: string }>();
 let nextId = 0;
 
-function onExtensionMessage(msg: McpResponse): void {
+function onExtensionMessage(msg: ExtensionToHost): void {
+  if ('type' in msg) {
+    void readDeviceTabs().then((result) =>
+      sendToExtension({ ...result, type: 'device_tabs_result', id: msg.id }),
+    );
+    return;
+  }
+  onExtensionResponse(msg);
+}
+
+function onExtensionResponse(msg: McpResponse): void {
   const p = pending.get(msg.id);
   if (!p) return;
   pending.delete(msg.id);
@@ -45,7 +63,7 @@ process.stdin.on('data', (chunk: Buffer) => {
     const body = input.subarray(4, 4 + len).toString();
     input = input.subarray(4 + len);
     try {
-      onExtensionMessage(JSON.parse(body) as McpResponse);
+      onExtensionMessage(JSON.parse(body) as ExtensionToHost);
     } catch (err) {
       log(`bad message from extension: ${(err as Error).message}`);
     }
@@ -54,6 +72,9 @@ process.stdin.on('data', (chunk: Buffer) => {
 
 const server = createServer((client) => {
   let buf = '';
+  const reply = (msg: SocketResponse) => {
+    if (!client.destroyed) client.write(JSON.stringify(msg) + '\n');
+  };
   client.setEncoding('utf8');
   client.on('data', (chunk: string) => {
     buf += chunk;
@@ -62,7 +83,13 @@ const server = createServer((client) => {
       const line = buf.slice(0, nl);
       buf = buf.slice(nl + 1);
       try {
-        const req = JSON.parse(line) as McpRequest;
+        const req = JSON.parse(line) as SocketRequest;
+        if (req.type === 'device_tabs') {
+          void readDeviceTabs().then((result) =>
+            reply({ ...result, type: 'device_tabs_result', id: req.id }),
+          );
+          continue;
+        }
         const id = String(++nextId);
         pending.set(id, { client, clientId: req.id });
         sendToExtension({ ...req, id });

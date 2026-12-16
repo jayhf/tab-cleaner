@@ -13,6 +13,7 @@
         <button id="export-btn" class="merge-btn" title="Export all tabs to a file">Export</button>
         <button id="import-btn" class="merge-btn" title="Import tabs from a file">Import</button>
         <input type="file" id="import-file" accept=".json" style="display:none">
+        <button id="device-btn" class="merge-btn" title="Open the tabs from your phone or another device (Firefox Sync)">From Device</button>
         <button id="merge-btn" class="merge-btn" title="Move all tabs into this window">Merge Windows</button>
         <button id="cleanup-btn" class="cleanup-btn" title="Close all tabs matching cleanup rules">Cleanup</button>
         <button id="edit-rules-btn" class="edit-rules-btn" title="Edit cleanup rules">Edit Rules</button>
@@ -31,6 +32,13 @@
     <div class="rules-header">Cleanup Rules</div>
     <div id="rules-list"></div>
     <div id="rules-empty" class="rules-empty">No cleanup rules yet. Click "+ Cleanup" on a domain group to add one.</div>
+  </div>
+  <div id="device-panel" class="rules-panel" style="display:none">
+    <div class="rules-header device-header">
+      <span id="device-title">Import from device</span>
+      <button id="device-back" class="device-small-btn" style="display:none">&larr; Devices</button>
+    </div>
+    <div id="device-body"></div>
   </div>
   <div id="container"></div>
   <script type="module" src="./main.ts"></script>
